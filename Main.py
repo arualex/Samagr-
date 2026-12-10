@@ -1,3 +1,12 @@
+from flask import Flask, jsonify
+
+app = Flask(__name__)
+@app.route("/")
+def home():
+    return jsonify({"status": "success", "message": "Samagra API Running"})
+
+if __name__ == "__main__":
+    app.run()
 # language: Python 3, file: samagra.py
 # pip install pycryptodome requests urllib3 colorama
 

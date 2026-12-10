@@ -104,14 +104,5 @@ class SamagraIntel:
         self.headers = {
             "User-Agent": "okhttp/4.12.0",
             "Content-Type": "application/json; charset=UTF-8",
-            "Authorization": "Basic c2FtYWdyYUFwaTpzYW1hZ3JhQDEyMw==",
-        }
-        self.ettpe = None
-        self._load_keys()
-
-    def _load_keys(self):
-        try:
-            with open(CACHE_FILE) as f:
-                d = json.load(f)
-            if time.time() - d.get
-            
+            "Authorization": "Basic c2FtYWdyYUFwa
+        

@@ -44,6 +44,7 @@ class SamagraIntel:
         }
         self._lock = threading.Lock()
         self.ettpe = None
+        self.last_error = None
         self._load_keys()
 
     def _load_keys(self):
@@ -70,30 +71,38 @@ class SamagraIntel:
                     timeout=30,
                     verify=False,
                 )
+                print("VERSION STATUS:", r.status_code, flush=True)
+                print("VERSION BODY:", r.text[:400], flush=True)
                 text = r.content.decode("utf-8-sig", errors="ignore").strip()
                 j = json.loads(text)
                 if j.get("status") != "Success":
+                    self.last_error = f"status={j.get('status')}, msg={j.get('message')}"
                     return
                 rows = j.get("data") or []
                 if not rows:
+                    self.last_error = "empty data rows"
                     return
                 row = rows[0]
                 self.ettpe = row.get("E1")
-                if self.ettpe:
-                    os.makedirs(os.path.dirname(CACHE_FILE) or ".", exist_ok=True)
-                    with open(CACHE_FILE, "w", encoding="utf-8") as f:
-                        json.dump(
-                            {
-                                "ettpe": self.ettpe,
-                                "tttpe": row.get("T1"),
-                                "rpre": row.get("R1"),
-                                "rpost": row.get("R2"),
-                                "ts": time.time(),
-                            },
-                            f,
-                        )
-            except Exception:
-                pass
+                if not self.ettpe:
+                    self.last_error = f"E1 missing in row keys: {list(row.keys())}"
+                    return
+                self.last_error = None
+                os.makedirs(os.path.dirname(CACHE_FILE) or ".", exist_ok=True)
+                with open(CACHE_FILE, "w", encoding="utf-8") as f:
+                    json.dump(
+                        {
+                            "ettpe": self.ettpe,
+                            "tttpe": row.get("T1"),
+                            "rpre": row.get("R1"),
+                            "rpost": row.get("R2"),
+                            "ts": time.time(),
+                        },
+                        f,
+                    )
+            except Exception as e:
+                self.last_error = repr(e)
+                print("FETCH KEYS ERROR:", repr(e), flush=True)
 
     def _post_decrypt(self, url: str, payload: dict, label: str = ""):
         try:
@@ -105,15 +114,18 @@ class SamagraIntel:
                 verify=False,
             )
             if r.status_code != 200:
+                print(f"[{label}] HTTP {r.status_code}", flush=True)
                 return None
             text = r.content.decode("utf-8-sig", errors="ignore").strip()
             j = json.loads(text)
-        except Exception:
+        except Exception as e:
+            print(f"[{label}] net/parse error: {repr(e)}", flush=True)
             return None
 
         status = j.get("status")
         code = j.get("code")
         if status != "Success" or code != 200:
+            print(f"[{label}] status={status} code={code} msg={j.get('message')}", flush=True)
             return None
 
         data = j.get("data")
@@ -124,7 +136,8 @@ class SamagraIntel:
                 return None
             try:
                 pt = decrypt_data(data, self.ettpe)
-            except Exception:
+            except Exception as e:
+                print(f"[{label}] decrypt error: {repr(e)}", flush=True)
                 return None
             try:
                 return json.loads(pt)
@@ -235,7 +248,11 @@ def lookup():
     if not client.ettpe:
         client.fetch_keys(force=True)
     if not client.ettpe:
-        return jsonify({"status": "error", "message": "Ettpe key not available"}), 500
+        return jsonify({
+            "status": "error",
+            "message": "Ettpe key not available",
+            "debug": client.last_error,
+        }), 500
 
     if uid:
         data = client.get_full_intel(uid)

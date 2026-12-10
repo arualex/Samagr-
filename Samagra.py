@@ -53,59 +53,65 @@ def banner():
 {C}   ███████╗ █████╗ ███╗   ███╗ █████╗  ██████╗ ██████╗  █████╗ 
 {C}   ██╔════╝██╔══██╗████╗ ████║██╔══██╗██╔════╝ ██╔══██╗██╔══██╗
 {W}   ███████╗███████║██╔████╔██║███████║██║  ███╗██████╔╝███████║
-{W}   ╚════██║██╔══██║██║╚██╔
-: {path}", G)
+{W}   ╚════██║██╔══██║██║╚██╔╝██║██╔══██║██║   ██║██╔══██╗██╔══██║
+{M}   ███████║██║  ██║██║ ╚═╝ ██║██║  ██║╚██████╔╝██║  ██║██║  ██║
+{M}   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝
+         {Y}» {W}MP GOVT SUBSCRIBER INTEL & OSINT TOOL {Y}«
+         {R}Status: {G}Deep Scan {W}| {R}Dev: {G}chx
+    """)
 
-        if not name:
-            log("warn", "Structure unknown — dumping raw payload:", Y)
-            print(f"{W}{json.dumps(res, indent=2, ensure_ascii=False)[:1500]}{S}")
 
-        return res
+def log(tag, msg, color=W):
+    tags = {"info": f"{C}[*]{S}", "ok": f"{G}[+]{S}", "err": f"{R}[-]{S}",
+            "sec": f"{M}[#]{S}", "warn": f"{Y}[!]{S}"}
+    print(f"{tags.get(tag, '[*]')} {color}{msg}{S}")
 
-    def save_photo(self, b64, uid, name):
+
+def draw_box(title, data):
+    width = 65
+    print(f"\n{C}┌── {W}{title} {C}{'─' * (width - len(title) - 5)}┐{S}")
+    for key, val in data.items():
+        if val and str(val).strip() not in ("None", "", "0", "N/A"):
+            v = str(val)
+            if len(v) > 39:
+                v = v[:36] + "..."
+            print(f"{C}│ {G}{key:<18}{W}: {Y}{v:<39} {C}│{S}")
+    print(f"{C}└{'─' * (width - 2)}┘{S}")
+
+
+# ---------------- crypto ----------------
+
+def _aes_key(secret: str) -> bytes:
+    return hashlib.sha256(secret.encode("utf-8")).digest()
+
+
+def decrypt_data(b64_wire: str, secret: str) -> str:
+    """AES-256-GCM: wire = base64(IV(12) || ciphertext || tag(16))"""
+    blob = base64.b64decode(b64_wire)
+    iv, body = blob[:12], blob[12:]
+    ct, tag = body[:-16], body[-16:]
+    cipher = AES.new(_aes_key(secret), AES.MODE_GCM, nonce=iv, mac_len=16)
+    return cipher.decrypt_and_verify(ct, tag).decode("utf-8")
+
+
+# ---------------- client ----------------
+
+class SamagraIntel:
+    def __init__(self):
+        self.base = "https://samagra.gov.in/Services/"
+        self.version_url = self.base + "CommonWebApi.svc/GetAppVersion"
+        self.details_url = self.base + "CommonWebApi.svc/GetDetailsBySamagra"
+        self.headers = {
+            "User-Agent": "okhttp/4.12.0",
+            "Content-Type": "application/json; charset=UTF-8",
+            "Authorization": "Basic c2FtYWdyYUFwaTpzYW1hZ3JhQDEyMw==",
+        }
+        self.ettpe = None
+        self._load_keys()
+
+    def _load_keys(self):
         try:
-            if not b64 or len(b64) < 100:
-                return None
-            if "," in b64:
-                b64 = b64.split(",")[1]
-            b64 += '=' * (-len(b64) % 4)
-            img_data = base64.b64decode(b64)
-            safe = ''.join(x for x in name if x.isalnum()) or "unknown"
-            path = os.path.join(PHOTO_DIR, f"{uid}_{safe}.jpg")
-            with open(path, "wb") as f:
-                f.write(img_data)
-            return path
-        except Exception:
-            return None
-
-
-# ---------------- main ----------------
-
-def main():
-    banner()
-    tool = SamagraIntel()
-    if not tool.ettpe:
-        log("err", "Ettpe key not available — aborting")
-        return
-
-    target = input(f"{W}[?] Enter Target Mobile: {G}").strip()
-    if not target:
-        return
-
-    uids = tool.get_user_ids(target)
-    if not uids:
-        log("err", "No records found.")
-        return
-
-    log("ok", f"Found {len(uids)} linked member(s): {', '.join(uids)}")
-    for uid in uids:
-        tool.get_full_intel(uid)
-
-    print(f"\n{M}[!] SCAN COMPLETE [!]{S}\n")
-
-
-if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        print(f"\n{R}[!] Stopped.{S}")
+            with open(CACHE_FILE) as f:
+                d = json.load(f)
+            if time.time() - d.get
+            

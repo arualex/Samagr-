@@ -1,8 +1,35 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 @app.route("/")
 def home():
+    app = Flask(__name__)
+
+
+@app.route("/")
+def home():
+    return jsonify({"status": "success", "message": "Samagra API Running"})
+
+
+@app.route("/lookup")
+def lookup():
+    mobile = request.args.get("mobile", "").strip()
+    uid = request.args.get("uid", "").strip()
+
+    tool = SamagraIntel()
+    if not tool.ettpe:
+        return jsonify({"status": "error", "message": "Ettpe key not available"}), 500
+
+    if uid:
+        data = tool.get_full_intel(uid)
+        return jsonify({"status": "success", "uid": uid, "data": data})
+
+    if mobile:
+        uids = tool.get_user_ids(mobile)
+        return jsonify({"status": "success", "mobile": mobile, "uids": uids})
+
+    return jsonify({"status": "error", "message": "Provide ?mobile= or ?uid="}), 400
+    
     return jsonify({"status": "success", "message": "Samagra API Running"})
 
 if __name__ == "__main__":
